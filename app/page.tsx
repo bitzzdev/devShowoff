@@ -154,7 +154,7 @@ export default function Page() {
     };
   });
   const total = data.reduce((a, b) => a + b.value, 0);
-  const code = `import DevGraph from "./DevGraph"
+  const code = `import DevGraph from "@bitzzdev/devshowoff"
 
 <DevGraph
   data={data}

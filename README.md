@@ -1,4 +1,4 @@
-# devGraph
+# devShowoff
 
 Plot daily Git activity in React with 24 chart styles. Use the built-in dropdown to switch styles without reloading, or hide it for a fixed chart.
 
@@ -16,16 +16,16 @@ Example request: “Use $devgraph to add a pixelated contribution calendar to my
 
 ## Add a graph to your app
 
-Install the font dependency in your React or Next.js project.
+Install the versioned npm package from GitHub Releases.
 
 ```sh
-npm install @fontsource-variable/jetbrains-mono lucide-react
+npm install https://github.com/bitzzdev/devShowoff/releases/download/v1.0.0/bitzzdev-devshowoff-1.0.0.tgz
 ```
 
-Copy [TreeSelect.tsx](app/TreeSelect.tsx), [registry.ts](app/registry.ts), [DevGraph.tsx](app/DevGraph.tsx), [Elements.tsx](app/Elements.tsx), [Sprites.tsx](app/Sprites.tsx), [graph.css](app/graph.css), [PaperMono-Variable.woff2](app/PaperMono-Variable.woff2) and [its license](app/PaperMono-OFL.txt) into the same folder. Put this example beside them.
+In Next.js, add `transpilePackages: ["@bitzzdev/devshowoff"]` to your Next.js config. The package ships TypeScript and CSS, including both graph fonts. For another release, install its tarball URL and commit the updated lockfile.
 
 ```tsx
-import DevGraph from "./DevGraph"
+import DevGraph from "@bitzzdev/devshowoff"
 
 export default function Activity() {
   return (

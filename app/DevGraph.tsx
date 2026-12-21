@@ -21,6 +21,8 @@ import {
 } from "./registry";
 import {
   Fragment,
+  useEffect,
+  useRef,
   useId,
   useSyncExternalStore,
   useState,
@@ -28,7 +30,7 @@ import {
   type ReactElement,
 } from "react";
 
-export type Point = { date: string; value: number };
+export type Point = { startDate?: string; date: string; value: number };
 
 /** Re-exported registry helpers so consumers can extend without touching DevGraph. */
 export { registerStyle, registerAnimation, buildStyleTree, buildAnimationTree };
@@ -76,6 +78,9 @@ export type AnimationMode = "Auto" | "StyleSpecific" | "Single" | "Off";
 export type Variant = "HD" | "Pixelated";
 export type Picker =
   | "backgroundPicker"
+  | "themePicker"
+  | "uiPicker"
+  | "fontPicker"
   | "rangePicker"
   | "colorPicker"
   | "categoryPicker"
@@ -86,6 +91,9 @@ export type Picker =
 
 export const parts = [
   "backgroundPicker",
+  "themePicker",
+  "uiPicker",
+  "fontPicker",
   "rangePicker",
   "colorPicker",
   "hexInput",
@@ -145,6 +153,8 @@ function watchSiteTheme(refresh: () => void) {
 }
 
 export type Options = {
+  unit?: string;
+  weeklyForLongRanges?: boolean;
   rangeDays?: number;
   defaultRangeDays?: number;
   allowedRanges?: readonly number[];
@@ -356,7 +366,21 @@ function HexInput({
   );
 }
 
+function weeklyTotals(days: Point[]) {
+  const result: Point[] = [];
+  for (let end = days.length; end > 0; end -= 7) {
+    const week = days.slice(Math.max(0, end - 7), end);
+    result.push({
+      startDate: week[0].date,
+      date: week[week.length - 1].date,
+      value: week.reduce((sum, point) => sum + point.value, 0),
+    });
+  }
+  return result.reverse();
+}
+
 export default function DevGraph({
+  weeklyForLongRanges = false,
   rangeDays,
   defaultRangeDays,
   allowedRanges = defaultRanges,
@@ -380,8 +404,8 @@ export default function DevGraph({
   theme: initialTheme = "auto",
   background = "",
   onBackgroundChange,
-  ui = "Rounded",
-  font = typefaces[0],
+  ui: initialUi = "Rounded",
+  font: initialFont = typefaces[0],
   style = "Area",
   onStyleChange,
   allowedStyles = styles,
@@ -394,6 +418,9 @@ export default function DevGraph({
   const siteTheme = useSyncExternalStore(watchSiteTheme, readSiteTheme, () => "dark" as const);
   const theme = themeMode === "auto" ? siteTheme : themeMode;
   const [surface, setSurface] = useChoice(background, onBackgroundChange);
+
+  const [ui, setUi] = useChoice(initialUi);
+  const [font, setFont] = useChoice<string>(initialFont);
   const [period, choosePeriod] = useChoice(
     String(rangeDays ?? defaultRangeDays ?? 0),
     (v) => onRangeChange?.(Number(v)),
@@ -527,12 +554,13 @@ export default function DevGraph({
       key={key}
       controlId={key}
       label={pickerLabels[key] ?? label}
-      children={children}
       visible={visible}
       collapsed={controlCollapsed}
       setCollapsed={(p, v) => setControlCollapsed((c) => ({ ...c, [p]: v }))}
       width={width}
-    />
+    >
+      {children}
+    </Control>
   );
 
   const last = Date.parse(props.data.at(-1)?.date ?? "");
@@ -552,12 +580,15 @@ export default function DevGraph({
     value: String(d),
     label: d === 365 ? "1 year" : d === 1 ? "1 day" : d + " days",
   }));
-  const data =
+  const daily =
     days < span
       ? props.data.filter(
           (point) => Date.parse(point.date) > last - days * 86400000,
         )
       : props.data;
+  const grouped = weeklyForLongRanges && daily.length > 90 &&
+    ["Line", "Area", "Bars", "Dots", "Wave"].includes(current);
+  const data = grouped ? weeklyTotals(daily) : daily;
   const overlay =
     !(current in inks) &&
     (effect === "Sun" || effect === "Serpent") &&
@@ -634,50 +665,20 @@ export default function DevGraph({
         {control(
           "variantPicker",
           "Art variant",
-          <div style={{ width: "100%" }}>
-            <select
-              className="dg-picker"
-              aria-label={pickerLabels.variantPicker ?? "Art variant"}
-              value={mode}
-              onChange={(e) => setArt(e.target.value as Variant)}
-              style={{ width: "100%" }}
-            >
-              {allowedVariants.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>,
+          menu("variantPicker", "Art variant", mode,
+            allowedVariants.map((value) => ({ value, label: value })),
+            (v) => setArt(v as Variant)),
           pickerWidths.variantPicker,
         )}
         {control(
           "animationModePicker",
           "Animation mode",
-          <div style={{ width: "100%" }}>
-            <select
-              className="dg-picker"
-              aria-label={pickerLabels.animationModePicker ?? "Animation mode"}
-              value={
-                allowedAnimationModes.includes(motion as AnimationMode)
-                  ? motion
-                  : allowedAnimationModes[0]
-              }
-              onChange={(e) => {
-                setMotion(e.target.value as "Auto" | AnimationMode | "Off");
-              }}
-              style={{ width: "100%" }}
-            >
-              {allowedAnimationModes.map((m) => {
-                const label = m === "Auto" ? "Style-specific (Auto)" : m;
-                return (
-                  <option key={m} value={m}>
-                    {label}
-                  </option>
-                );
-              })}
-            </select>
-          </div>,
+          menu("animationModePicker", "Animation mode",
+            allowedAnimationModes.includes(motion) ? motion : allowedAnimationModes[0],
+            allowedAnimationModes.map((value) => ({
+              value, label: value === "Auto" ? "Style-specific (Auto)" : value,
+            })),
+            (v) => setMotion(v as AnimationMode)),
           pickerWidths.animationModePicker,
         )}
         {action === "Single" &&
@@ -739,10 +740,23 @@ export default function DevGraph({
             ),
             pickerWidths.rangePicker,
           )}
+        {control("themePicker", "Theme",
+          menu("themePicker", "Theme", themeMode,
+            [{ value: "auto", label: "Auto" }, { value: "dark", label: "Dark" }, { value: "light", label: "Light" }],
+            (v) => setTheme(v as Theme)), pickerWidths.themePicker)}
+        {control("uiPicker", "Appearance",
+          menu("uiPicker", "Appearance", ui,
+            ["Square", "Rounded"].map((value) => ({ value, label: value })),
+            (v) => setUi(v as "Square" | "Rounded")), pickerWidths.uiPicker)}
+        {control("fontPicker", "Typeface",
+          menu("fontPicker", "Typeface", font,
+            typefaces.map((value) => ({ value, label: value.replace(" Variable", "") })),
+            setFont), pickerWidths.fontPicker)}
         {visible.picker !== false && visible.colorPicker === false && hex && (
           <div className="dg-only-hex">{hex}</div>
         )}
       </div>
+      {grouped && visible.labels !== false && <small>Weekly totals</small>}
       {visible.plot !== false && (
         <div
           className={overlay ? "dg-overlay" : undefined}
@@ -778,6 +792,7 @@ export default function DevGraph({
 }
 
 function Plot({
+  unit = "commits",
   animation,
   data,
   visible: v = {},
@@ -788,6 +803,18 @@ function Plot({
 }: Options) {
   const [hover, set] = useState<number>();
   const pixel = variant === "Pixelated";
+  const svg = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(1000);
+  const responsive = style === "Wave" && !pixel && data.some((p) => p.value);
+  useEffect(() => {
+    if (!responsive || !svg.current) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width) setWidth(entry.contentRect.width);
+    });
+    observer.observe(svg.current);
+    return () => observer.disconnect();
+  }, [responsive]);
+  const plotWidth = responsive ? width : 1000;
   const sweep = (index: number, size: number) => ({
     animationDelay: (index / size) * 3.8 - 4.8 + "s",
   });
@@ -796,7 +823,7 @@ function Plot({
   const gradient = useId();
   if (!data.length || !data.some((p) => p.value))
     return v.empty === false ? null : (
-      <div className="empty">No commits in this period</div>
+      <div className="empty">No {unit} in this period</div>
     );
   const n = data.length,
     max = Math.max(...data.map((p) => p.value)),
@@ -901,7 +928,7 @@ function Plot({
     bar = style === "Bars",
     m = candle ? chartGroups.length : n;
   const x = (i: number) =>
-      bar || candle || m === 1 ? ((i + 0.5) / m) * 1000 : (i / (m - 1)) * 1000,
+      bar || candle || m === 1 ? ((i + 0.5) / m) * plotWidth : (i / (m - 1)) * plotWidth,
     y = (v: number) => 200 - (v / top) * 200;
   const trace =
     pixel && ["Wave", "Line", "Area"].includes(style)
@@ -976,7 +1003,8 @@ function Plot({
         width="100%"
         height="200"
         preserveAspectRatio="none"
-        viewBox="0 0 1000 200"
+        ref={svg}
+        viewBox={`0 0 ${plotWidth} 200`}
         style={{ position: "relative", overflow: "visible" }}
         onPointerLeave={() => set(undefined)}
         onPointerMove={(e) => {
@@ -1022,7 +1050,7 @@ function Plot({
           <>
             {v.fill !== false && (
               <path
-                d={wave + " L1000 200H0Z"}
+                d={wave + ` L${plotWidth} 200H0Z`}
                 fill={"url(#" + gradient + (pixel ? "-dots" : "") + ")"}
               />
             )}
@@ -1177,7 +1205,10 @@ function Plot({
           style={{
             position: "absolute",
             top: 0,
-            left: Math.min(65, x(h) / 10) + "%",
+            left: (100 * x(h)) / plotWidth + "%",
+            transform: `translateX(-${100 * x(h) / plotWidth}%)`,
+            width: "max-content",
+            maxWidth: "100%",
             background: "#202829",
             color: "white",
             padding: 9,
@@ -1185,6 +1216,8 @@ function Plot({
             pointerEvents: "none",
           }}
         >
+          {!candle && data[h].startDate && data[h].startDate !== data[h].date &&
+            fmt(data[h].startDate) + " – "}
           {label(h)} ·{" "}
           {candle
             ? "O/H/L/C " +
@@ -1194,7 +1227,7 @@ function Plot({
                 Math.min(...chartGroups[h].map((p) => p.value)),
                 chartGroups[h].at(-1)?.value,
               ].join("/")
-            : data[h].value + " commits"}
+            : data[h].value + " " + unit}
         </div>
       )}
     </div>

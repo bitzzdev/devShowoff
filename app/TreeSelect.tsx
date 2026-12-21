@@ -125,7 +125,7 @@ export function TreeSelect({
         let descendantMatched = false;
         let childRows: { item: TreeItem; depth: number; path: string }[] = [];
 
-        if (item.children && item.children.length > 0) {
+        if (item.children?.length) {
           const recursiveResult = walk(
             item.children,
             depth + 1,
@@ -145,7 +145,7 @@ export function TreeSelect({
 
         rows.push({ item, depth, path: p });
 
-        const isFolder = item.children && item.children.length > 0;
+        const isFolder = (item.children?.length ?? 0) > 0;
         const isCollapsed = !!collapsed[p];
         if (isFolder && (!isCollapsed || !!q)) {
           rows.push(...childRows);
@@ -165,6 +165,7 @@ export function TreeSelect({
 
   const selectItem = useCallback(
     (itemValue: string) => {
+      highlight(undefined);
       onChange(itemValue);
       setFocused(false);
       setQuery("");
@@ -173,7 +174,7 @@ export function TreeSelect({
   );
 
   const isSelected = (itemValue: string) => itemValue === value;
-  const isCollapsed = (path: string) => !!collapsed[path];
+  const isCollapsed = useCallback((path: string) => !!collapsed[path], [collapsed]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
@@ -192,7 +193,7 @@ export function TreeSelect({
             ? rows.find((r) => !r.item.children?.length)
             : rows[next < 0 ? 0 : next];
         if (row) {
-          const hasKids = row.item.children && row.item.children.length > 0;
+          const hasKids = (row.item.children?.length ?? 0) > 0;
           if (hasKids && !row.item.disabled) {
             toggleNode(row.path);
           } else if (!row.item.disabled) {
@@ -205,7 +206,7 @@ export function TreeSelect({
       } else if (e.key === "ArrowRight") {
         const row = rows[next < 0 ? 0 : next];
         if (row) {
-          const hasKids = row.item.children && row.item.children.length > 0;
+          const hasKids = (row.item.children?.length ?? 0) > 0;
           if (hasKids && isCollapsed(row.path) && !row.item.disabled) {
             e.preventDefault();
             toggleNode(row.path);
@@ -214,7 +215,7 @@ export function TreeSelect({
       } else if (e.key === "ArrowLeft") {
         const row = rows[next < 0 ? 0 : next];
         if (row) {
-          const hasKids = row.item.children && row.item.children.length > 0;
+          const hasKids = (row.item.children?.length ?? 0) > 0;
           if (hasKids && !isCollapsed(row.path) && !row.item.disabled) {
             e.preventDefault();
             toggleNode(row.path);
@@ -240,8 +241,8 @@ export function TreeSelect({
   );
 
   const activePath = preview ?? rows.find((r) => r.item.value === value)?.path;
+  const selectedIndex = rows.findIndex((r) => r.item.value === value);
   useEffect(() => {
-    highlight(undefined);
     activeIndexRef.current = -1;
     const list = listRef.current;
     const selected = list?.querySelector('[aria-selected="true"]');
@@ -252,9 +253,9 @@ export function TreeSelect({
     }
     list.scrollTop = Math.max(
       0,
-      (rows.findIndex((r) => r.item.value === value) - 1) * ROW,
+      (selectedIndex - 1) * ROW,
     );
-  }, [value, query]);
+  }, [value, query, selectedIndex]);
   const handleFocus = () => setFocused(true);
   const handleBlur = () => setFocused(false);
 
@@ -291,6 +292,7 @@ export function TreeSelect({
             value={query}
             onChange={(e) => {
               activeIndexRef.current = -1;
+              highlight(undefined);
               setQuery(e.target.value);
             }}
             onFocus={handleFocus}
@@ -319,7 +321,7 @@ export function TreeSelect({
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => setQuery("")}
+              onClick={() => { highlight(undefined); setQuery(""); }}
               style={{
                 position: "absolute",
                 right: 8,
@@ -361,7 +363,7 @@ export function TreeSelect({
             const end = !next || next.depth < row.depth;
             // Each elbow starts at its own depth, including the first child.
             const d = `M${x} 0 Q${x} ${ROW / 2} ${x + 7} ${ROW / 2} h6`;
-            const isFolder = row.item.children && row.item.children.length > 0;
+            const isFolder = (row.item.children?.length ?? 0) > 0;
             const selected = isSelected(row.item.value);
             const disabledItem = !!row.item.disabled || disabled;
             return (

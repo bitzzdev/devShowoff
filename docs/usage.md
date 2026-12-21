@@ -11,7 +11,7 @@ Pass one record per UTC day in ascending order. Use an ISO date such as `2026-12
 Hide the picker and any optional layers you do not want. This chart keeps the numbers visible and turns off motion.
 
 ```tsx
-import DevGraph, { type Point } from "./DevGraph"
+import DevGraph, { type Point } from "@bitzzdev/devshowoff"
 
 export function Fixed({ data }: { data: Point[] }) {
   return <DevGraph data={data} style="Wind"
@@ -37,7 +37,7 @@ Use a client component for callbacks. Changing the style prop resets the selecti
 "use client"
 
 import { useState } from "react"
-import DevGraph, { type Point, type Style } from "./DevGraph"
+import DevGraph, { type Point, type Style } from "@bitzzdev/devshowoff"
 
 export function Activity({ data }: { data: Point[] }) {
   const [style, setStyle] = useState<Style>("Fire")

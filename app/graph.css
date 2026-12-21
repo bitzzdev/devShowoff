@@ -2331,3 +2331,8 @@
 .devgraph :is(button, input, select, option, optgroup, small, code, pre, text) {
   font-family: inherit;
 }
+
+/* Follow the portfolio surface until a graph-specific color is selected. */
+#contribution-graph .devgraph[data-theme-mode="auto"] {
+  --surface: var(--bg);
+}

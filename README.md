@@ -16,13 +16,13 @@ Example request: “Use $devgraph to add a pixelated contribution calendar to my
 
 ## Add a graph to your app
 
-Install the versioned npm package from GitHub Releases.
+Install the versioned npm package from its GitHub tag.
 
 ```sh
-npm install https://github.com/bitzzdev/devShowoff/releases/download/v1.0.0/bitzzdev-devshowoff-1.0.0.tgz
+npm install git+https://github.com/bitzzdev/devShowoff.git#v1.0.0
 ```
 
-In Next.js, add `transpilePackages: ["@bitzzdev/devshowoff"]` to your Next.js config. The package ships TypeScript and CSS, including both graph fonts. For another release, install its tarball URL and commit the updated lockfile.
+In Next.js, add `transpilePackages: ["@bitzzdev/devshowoff"]` to your Next.js config. The package ships TypeScript and CSS, including both graph fonts. For another release, update the tag in the install command and commit the updated lockfile.
 
 ```tsx
 import DevGraph from "@bitzzdev/devshowoff"

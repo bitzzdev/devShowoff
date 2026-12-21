@@ -16,3 +16,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx tsc --noEmit
+      - name: Check and archive the npm package
+        run: npm pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devshowoff-npm-package
+          path: bitzzdev-devshowoff-*.tgz
+          if-no-files-found: error

@@ -432,9 +432,9 @@ export default function DevGraph({
   const [art, setArt] = useChoice(variant, onVariantChange);
   const [selection, select] = useChoice(style, onStyleChange);
   const [filter, setFilter] = useChoice(category, onCategoryChange);
-  const [motion, setMotion] = useChoice(
-    animationMode as "Auto" | AnimationMode | "Off",
-    onAnimationModeChange as (v: string) => void,
+  const [motion, setMotion] = useChoice<AnimationMode>(
+    animationMode,
+    onAnimationModeChange,
   );
   const [single, setSingle] = useChoice(animation, onAnimationChange);
   const [controlCollapsed, setControlCollapsed] = useState<
